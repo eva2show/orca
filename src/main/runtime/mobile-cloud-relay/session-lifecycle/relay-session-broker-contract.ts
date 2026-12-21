@@ -1,3 +1,4 @@
+import type { PrivateRelay } from '../private-relay'
 import type WebSocket from 'ws'
 import type { OrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { MobileRelayStatusPublisher } from '../../../../shared/remote-runtime/relay/mobile-relay-status'
@@ -22,7 +23,7 @@ export type RelayAccessTokenRefresh =
   | { accessToken: null; hostCloseReason?: RelayHostCloseReason }
 
 export type RelaySessionBrokerOptions = {
-  authConfig: OrcaCloudAuthConfig
+  authConfig: OrcaCloudAuthConfig | PrivateRelay
   accessToken: string
   identity: RelayIdentity
   keypair: E2EEKeypair

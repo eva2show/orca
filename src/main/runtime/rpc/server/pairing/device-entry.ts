@@ -254,3 +254,14 @@ export function withPushRegistration(
       }
     : rest
 }
+
+export function canBindPrivateDesktop(row: DeviceEntry, binding: RelayDeviceBinding): boolean {
+  return (
+    row.scope === 'runtime' &&
+    row.pairingReach === 'network' &&
+    !row.parentDeviceId &&
+    !row.ephemeral &&
+    !row.delegatedBrowser &&
+    (binding.privateDesktop === true || row.relayBinding?.privateDesktop === true)
+  )
+}

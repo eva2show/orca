@@ -1,5 +1,5 @@
 import {
-  isTestRelayRuntimeDevice,
+  isRelayRuntimeDevice,
   runtimeRelayPairingTestSwitchOn
 } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
 import type { RuntimeDeviceGrant } from '../callers/rpc-method-permission'
@@ -7,7 +7,7 @@ import type { DeviceRegistry } from './pairing/device-registry'
 import type { BotShareDeviceStore } from './pairing/bot-share-device-store'
 import type { DesktopPairingNotification } from '../../../../shared/remote-runtime/pairing/desktop-pairing-notification'
 import type { DeviceScope } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import type { TokenDeviceEntry } from './pairing/device-entry'
+import { canBindPrivateDesktop, type TokenDeviceEntry } from './pairing/device-entry'
 import type { E2EEKeypair } from './pairing/e2ee-keypair'
 import type { MobileSocketWiring } from '../mobile/mobile-socket-wiring'
 import type {
@@ -59,7 +59,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     const device = this.deviceRegistry?.getDevice(deviceId)
     return (
       device?.scope === 'mobile' ||
-      isTestRelayRuntimeDevice(device) ||
+      isRelayRuntimeDevice(device) ||
       (this.botShareDevices?.get(deviceId) ?? null) !== null
     )
   }
@@ -94,8 +94,11 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       this.deviceRegistry?.getMobilePairingConnectionMode(deviceId) !== 'local-only'
         ? phone
         : null) ??
-      // Test-only: a paired desktop takes a Relay binding in a dev build (runtime-relay-endpoint.ts).
-      (phone?.scope === 'runtime' && runtimeRelayPairingTestSwitchOn() ? phone : null)
+      (phone?.scope === 'runtime' &&
+      (runtimeRelayPairingTestSwitchOn() ||
+        (this.mobileRelayPairingProvider?.desktopPairing && canBindPrivateDesktop(phone, binding)))
+        ? phone
+        : null)
     if (!current) {
       return false
     }
@@ -108,6 +111,9 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       if (!this.queueRelayDeviceRevoke(current.relayBinding)) {
         return false
       }
+    }
+    if (phone?.scope === 'runtime' && phone.relayBinding?.privateDesktop) {
+      binding = { ...binding, privateDesktop: true }
     }
     const updated =
       (share

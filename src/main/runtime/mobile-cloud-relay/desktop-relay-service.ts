@@ -1,3 +1,4 @@
+import type { PrivateRelay } from './private-relay'
 import type { OrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { MobilePairingConnectionContext } from '../rpc/server/runtime-rpc-pairing-types'
 import type { OrcaRuntimeRpcServer } from '../rpc/server/runtime-rpc'
@@ -28,7 +29,7 @@ import { createRelayRegionPreferenceReader } from './region-selection/relay-regi
 import { createRelayNetworkRoutes } from './relay-network-routes'
 
 type DesktopRelayServiceOptions = {
-  authConfig: OrcaCloudAuthConfig
+  authConfig: OrcaCloudAuthConfig | PrivateRelay
   userDataPath: string
   appVersion: string
   runtimeRpc: OrcaRuntimeRpcServer
@@ -50,7 +51,10 @@ export class DesktopRelayService {
   private livenessTimer: ReturnType<typeof setInterval> | null = null
   private stopped = false
 
+  readonly desktopPairing: boolean
   constructor(options: DesktopRelayServiceOptions) {
+    this.desktopPairing =
+      'desktopPairing' in options.authConfig && options.authConfig.desktopPairing
     const keypair = options.runtimeRpc.getE2EEKeypair()
     const mobileSocketWiring = options.runtimeRpc.getMobileSocketWiring()
     if (!keypair || !mobileSocketWiring) {
@@ -64,9 +68,11 @@ export class DesktopRelayService {
       revokeOutbox: this.revokeOutbox,
       relayHostId: deriveRelayHostId(keypair.publicKey)
     })
-    const regionPreference = createRelayRegionPreferenceReader(options)
+    const authConfig = options.authConfig
+    const regionPreference =
+      'readContext' in authConfig ? undefined : createRelayRegionPreferenceReader(options)
     this.coordinator = new RelayAuthCoordinator({
-      readContext: () => readRelayAuthContext(options.authConfig, options.userDataPath),
+      readContext: () => readRelayAuthContext(authConfig, options.userDataPath),
       hasDemand: ({ identity }) => this.demandLedger.hasDemand(relayIdentityKey(identity)),
       openBroker: async ({ context, isCurrent, refreshAccessToken }) => {
         const broker = await RelaySessionBroker.connect({
@@ -80,9 +86,9 @@ export class DesktopRelayService {
           refreshAccessToken,
           // A self-closed broker is neither live nor recovering, so this rebuilds it now.
           onSelfClose: () => this.ensureLive(),
-          resolvePreferredRegion: regionPreference.resolvePreferredRegion,
-          measureRegionDecision: regionPreference.measureRegionDecision,
-          onAssignedCellActive: regionPreference.noteAssignedCell,
+          resolvePreferredRegion: regionPreference?.resolvePreferredRegion,
+          measureRegionDecision: regionPreference?.measureRegionDecision,
+          onAssignedCellActive: regionPreference?.noteAssignedCell,
           onStatus: options.onStatus,
           ...createRelayNetworkRoutes()
         })

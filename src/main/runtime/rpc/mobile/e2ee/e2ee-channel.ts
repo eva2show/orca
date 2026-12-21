@@ -43,6 +43,7 @@ export type E2EEChannelOptions = {
   onReady: (channel: E2EEChannel, device: E2EEAuthenticatedDevice) => void
   onError: (code: number, reason: string) => void
   transportContext?: DesktopMobileE2EEV2Context
+  relayRuntime?: boolean
   requireV2?: boolean
   outboundMemoryBudget?: MobileE2EEOutboundMemoryBudget
   /** Pre-completed v2 hello/ready from relay upgrade headers; skips awaiting_hello. */
@@ -64,7 +65,7 @@ export class E2EEChannel {
   private readonly serverSecretKey: Uint8Array
   private readonly resolvers: Pick<
     E2EEChannelOptions,
-    'resolveAuthenticatedDevice' | 'resolveAuthenticatedDeviceKey'
+    'resolveAuthenticatedDevice' | 'resolveAuthenticatedDeviceKey' | 'relayRuntime'
   >
   private readonly onReady: (channel: E2EEChannel, device: E2EEAuthenticatedDevice) => void
   private readonly onError: (code: number, reason: string) => void
@@ -249,6 +250,7 @@ export class E2EEChannel {
       plaintext,
       v2Session: this.v2Session,
       transport: this.transportContext.transport,
+      v2TokenCapabilities: this.resolvers.relayRuntime || undefined,
       resolveDevice: this.resolvers.resolveAuthenticatedDevice,
       resolveDeviceKey: this.resolvers.resolveAuthenticatedDeviceKey
     })

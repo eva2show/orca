@@ -34,6 +34,7 @@ export function validRelayBinding(
     typeof value.relayHostId === 'string' &&
     typeof value.ownerIdentityKey === 'string'
     ? {
+        ...(value.privateDesktop === true ? { privateDesktop: true as const } : {}),
         relayHostId: value.relayHostId,
         relayDeviceId: deviceId,
         ownerIdentityKey: value.ownerIdentityKey,

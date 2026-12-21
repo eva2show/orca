@@ -20,7 +20,10 @@ import {
 } from './host-path-memory'
 import { upgradeDirectMobileRelay } from '../relay/mobile-relay-direct-upgrade'
 import { directPathForEndpoint } from '../relay/mobile-direct-endpoint-probe'
-import { directProbeTimeoutMsForEndpoint } from '../relay/mobile-direct-return-probe'
+import {
+  directProbeTimeoutMsForEndpoint,
+  isLocalDirectEndpoint
+} from '../relay/mobile-direct-return-probe'
 import { MobileRelayDirectUpgradeController } from '../relay/mobile-relay-direct-upgrade-controller'
 import { defaultCancelTimer, defaultScheduleTimer } from '../../platform/timer-scheduler'
 import type { StableLogicalRpcClient } from './stable-logical-rpc-client'
@@ -154,6 +157,13 @@ function createSupervisor(
   return new MobileEndpointSupervisor(logical, host.id, relay, {
     openDirect: () => openHostDirect(host, directEndpoints.directEndpoint(), onLog),
     // Getters: each return probe reads the saved endpoint, which follows a moved desktop.
+    // Private combined deployments serve the director and cell at the same origin.
+    get preferLan() {
+      return (
+        relay.directorUrl === relay.cellUrl &&
+        isLocalDirectEndpoint(directEndpoints.directEndpoint())
+      )
+    },
     get directPath() {
       return directPathForEndpoint(directEndpoints.directEndpoint())
     },

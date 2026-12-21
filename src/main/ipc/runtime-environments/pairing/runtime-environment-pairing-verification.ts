@@ -1,3 +1,4 @@
+import { verifyDesktopRelay } from './private-desktop-pairing'
 import { pairedRuntimeConnectionFromOffer } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import {
   addOrUpdateEnvironmentFromPairingCode,
@@ -37,6 +38,7 @@ type VerifyAndAddRuntimeEnvironmentArgs = {
 
 type VerifiedPairingCode = {
   ok: true
+  privateRelay?: Awaited<ReturnType<typeof verifyDesktopRelay>>
   link: ParsedHostAccessLink
   runtimeStatus: RuntimeStatus
 }
@@ -58,18 +60,23 @@ async function verifyPairingCode(
     }
   }
   try {
-    const response = await sendRemoteRuntimeRequestOnSocket<RuntimeStatus>(
-      pairedRuntimeConnectionFromOffer(parsed.value.pairing),
-      'status.get',
-      undefined,
-      15_000,
-      undefined,
-      undefined,
-      undefined,
-      ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES,
-      undefined,
-      undefined
-    )
+    const privateRelay = parsed.value.pairing.desktopRelay
+      ? await verifyDesktopRelay(parsed.value.pairing)
+      : undefined
+    const response =
+      privateRelay?.response ??
+      (await sendRemoteRuntimeRequestOnSocket<RuntimeStatus>(
+        pairedRuntimeConnectionFromOffer(parsed.value.pairing),
+        'status.get',
+        undefined,
+        15_000,
+        undefined,
+        undefined,
+        undefined,
+        ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES,
+        undefined,
+        undefined
+      ))
     if (!response.ok) {
       return {
         ok: false,
@@ -83,6 +90,7 @@ async function verifyPairingCode(
     }
     return {
       ok: true,
+      privateRelay,
       link: parsed.value,
       runtimeStatus: statusVerification.runtimeStatus
     }
@@ -102,11 +110,18 @@ export async function verifyAndAddRuntimeEnvironmentFromPairingCode(
   const { link, runtimeStatus } = verified
   const usesSshTunnel = link.endpointKind === 'loopback' && args.allowLoopback === true
   // Save a token only this computer holds; the link stops working once it is used.
-  const pairingCode = await exchangeRemotePairingTicket({
-    pairingCode: args.pairingCode,
-    offer: link.pairing,
-    hostCapabilities: runtimeStatus.capabilities
-  })
+  let pairingCode: string
+  try {
+    pairingCode = verified.privateRelay
+      ? await verified.privateRelay.finish(verified.runtimeStatus.capabilities)
+      : await exchangeRemotePairingTicket({
+          pairingCode: args.pairingCode,
+          offer: link.pairing,
+          hostCapabilities: runtimeStatus.capabilities
+        })
+  } catch {
+    return pairingSaveFailure(null, 'hostSaveFailed')
+  }
   let outcome: Awaited<ReturnType<typeof addOrUpdateEnvironmentFromPairingCode>>
   try {
     outcome = await addOrUpdateEnvironmentFromPairingCode(userDataPath, {
@@ -152,11 +167,18 @@ export async function verifyAndRepairRuntimeEnvironmentFromPairingCode(
       message: 'This pairing link is for a different server.'
     }
   }
-  const pairingCode = await exchangeRemotePairingTicket({
-    pairingCode: args.pairingCode,
-    offer: verified.link.pairing,
-    hostCapabilities: verified.runtimeStatus.capabilities
-  })
+  let pairingCode: string
+  try {
+    pairingCode = verified.privateRelay
+      ? await verified.privateRelay.finish(verified.runtimeStatus.capabilities)
+      : await exchangeRemotePairingTicket({
+          pairingCode: args.pairingCode,
+          offer: verified.link.pairing,
+          hostCapabilities: verified.runtimeStatus.capabilities
+        })
+  } catch {
+    return pairingSaveFailure(null, 'hostSaveFailed')
+  }
   let environment: Awaited<ReturnType<typeof updateEnvironmentFromPairingCode>>
   try {
     environment = await updateEnvironmentFromPairingCode(userDataPath, existing.id, {

@@ -12,13 +12,17 @@ const ARRIVAL_BLOCKED_RETRY_MS = 500
 
 // A private-address host authenticates well inside 4 s, and a longer bound only holds the probe mutex while away.
 // Tailscale, public and custom hosts can cross a slow internet route, so they keep the socket's own 12 s.
-export function directProbeTimeoutMsForEndpoint(endpoint: string): number {
+export function isLocalDirectEndpoint(endpoint: string): boolean {
   try {
     const kind = classifyRemotePairingHostname(new URL(endpoint).hostname)
-    return kind === 'lan' || kind === 'loopback' ? 4_000 : 12_000
+    return kind === 'lan' || kind === 'loopback'
   } catch {
-    return 12_000
+    return false
   }
+}
+
+export function directProbeTimeoutMsForEndpoint(endpoint: string): number {
+  return isLocalDirectEndpoint(endpoint) ? 4_000 : 12_000
 }
 
 export class DirectReturnProbe {
@@ -34,6 +38,7 @@ export class DirectReturnProbe {
       clearTimer: typeof clearTimeout
       openDirect: () => RpcClient
       directPath: Exclude<MobileConnectionPath, 'relay'>
+      preferLan?: boolean
       directProbeTimeoutMs: number
     },
     private readonly hooks: {
@@ -139,7 +144,7 @@ export class DirectReturnProbe {
       }
       if (
         !this.hooks.adoptsAtOnce() &&
-        !(await this.confirmsFasterDirect(successful, controller.signal, startedAt))
+        !(await this.confirmsPreferredDirect(successful, controller.signal, startedAt))
       ) {
         return
       }
@@ -171,15 +176,15 @@ export class DirectReturnProbe {
     }
   }
 
-  // Direct replaces a live Relay only when it is consistently and clearly faster; a tie keeps the path stable.
-  private async confirmsFasterDirect(
+  // Private LAN still has to answer authenticated probes throughout the stability window.
+  private async confirmsPreferredDirect(
     candidate: RpcClient,
     signal: AbortSignal,
     startedAt: number
   ): Promise<boolean> {
     const [directMs, relayMs] = await Promise.all([
       sampleRoundTripMs(candidate, this.deps.now, signal),
-      this.hooks.sampleRelayRoundTripMs(signal)
+      this.deps.preferLan ? null : this.hooks.sampleRelayRoundTripMs(signal)
     ])
     // Backgrounded or already moved while sampling: this sample no longer decides anything.
     if (this.stopped || signal.aborted || !this.hooks.canSchedule()) {

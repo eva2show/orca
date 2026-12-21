@@ -56,11 +56,12 @@ export async function startHostOverRelay(
     resolveRelay?: Parameters<typeof relayRuntimeChannelOpener>[1]['resolveRelay']
     /** The Relay device a dial lands on; the desktop's pairing unless a test names another. */
     relayDeviceId?: () => string
+    privateDesktop?: boolean
     runtime?: OrcaRuntimeService
     methods?: ConstructorParameters<typeof OrcaRuntimeRpcServer>[0]['methods']
   } = {}
 ) {
-  vi.stubEnv('ORCA_TEST_RUNTIME_RELAY_PAIRING', '1')
+  vi.stubEnv('ORCA_TEST_RUNTIME_RELAY_PAIRING', options.privateDesktop ? '0' : '1')
   const userDataPath = mkdtempSync(join(tmpdir(), 'orca-relay-link-'))
   const server = new OrcaRuntimeRpcServer({
     runtime: options.runtime ?? new OrcaRuntimeService(),
@@ -81,17 +82,19 @@ export async function startHostOverRelay(
   const relayHostId = deriveRelayHostId(server.getE2EEKeypair()!.publicKey)
   const relay = {
     v: 1 as const,
-    directorUrl: 'https://relay.test',
+    directorUrl: options.privateDesktop ? CELL_ORIGIN : 'https://relay.test',
     cellUrl: CELL_ORIGIN,
     assignmentEpoch: 1,
     relayHostId,
     e2eeFraming: 2 as const
   }
-  server.getDeviceRegistry()!.setRelayBinding(offer.deviceId, {
-    relayHostId,
-    relayDeviceId: offer.deviceId,
-    ownerIdentityKey: 'test-owner'
-  })
+  if (!options.privateDesktop) {
+    server.getDeviceRegistry()!.setRelayBinding(offer.deviceId, {
+      relayHostId,
+      relayDeviceId: offer.deviceId,
+      ownerIdentityKey: 'test-owner'
+    })
+  }
   // The host's Relay service, as far as a desktop's credential install and renewal reach it.
   const installs = new Map<string, DeviceCredentialInstalled>()
   const revokesQueued: RelayRevokeOutboxItem[] = []
@@ -116,7 +119,11 @@ export async function startHostOverRelay(
     dialedAt: []
   }
   server.setMobileRelayPairingProvider({
-    createPairingRelay: () => Promise.reject(new Error('not in this test')),
+    desktopPairing: options.privateDesktop,
+    createPairingRelay: async (relayDeviceId) => ({
+      binding: { relayDeviceId, relayHostId, ownerIdentityKey: 'test-owner' },
+      relay: { ...relay, inviteToken: RELAY_TEST_INVITE, inviteExpiresAt: Date.now() + 120000 }
+    }),
     onDeviceRevokeQueued: (item) => void revokesQueued.push(item),
     provisionRelay: async (_context, params) => {
       const installed: DeviceCredentialInstalled = {
@@ -274,6 +281,8 @@ export async function startHostOverRelay(
   })
   return {
     server,
+    offer,
+    platform,
     deviceId: offer.deviceId,
     cell,
     cellState,

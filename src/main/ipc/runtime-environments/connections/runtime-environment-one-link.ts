@@ -1,3 +1,4 @@
+import { isPrivateRuntimeRoute, privateRuntimeAllowed } from './private-runtime-route'
 import {
   remoteRuntimeOneLinkLocallyDisabled,
   remoteRuntimeOneLinkTestSwitchOn,
@@ -28,6 +29,9 @@ export function remoteRuntimeOneLinkAllowed(
   // A shared agent's host (signed in by key) has only its share's Relay link: sharing gates it.
   if (connection.credential.kind === 'device-key') {
     return true
+  }
+  if (isPrivateRuntimeRoute(connection.endpoint)) {
+    return privateRuntimeAllowed()
   }
   if (isRuntimeRelayEndpoint(connection.endpoint)) {
     return isActiveCloudFlagOn(ORCA_CLOUD_RELAY_ONE_LINK_FLAG) || remoteRuntimeOneLinkTestSwitchOn()

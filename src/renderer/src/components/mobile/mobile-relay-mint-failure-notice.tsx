@@ -33,10 +33,12 @@ export function MobileRelayMintFailureNotice({
   )
   const providerMissing = failure.stage === 'provider_missing'
   // Why: a signed-out Relay fails every mint; "retry or use LAN" hides the one action that works.
-  const signInPrompt = relaySignInPrompt(authStatus?.state, failure.code)
+  const signInPrompt = authStatus?.privateRelayOrigin
+    ? null
+    : relaySignInPrompt(authStatus?.state, failure.code)
   const reconnectRequired = signInPrompt !== null
   const canSignIn = reconnectRequired && authStatus?.configured !== false
-  const notEntitled = failure.code === 'relay_not_entitled'
+  const notEntitled = !authStatus?.privateRelayOrigin && failure.code === 'relay_not_entitled'
   const [showBusyFeedback, setShowBusyFeedback] = useState(false)
   useEffect(() => {
     if (!busy) {

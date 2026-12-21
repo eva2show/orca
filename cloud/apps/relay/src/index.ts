@@ -189,7 +189,8 @@ server.on('connection', (socket: Socket) => {
   openSockets.add(socket)
   socket.once('close', () => openSockets.delete(socket))
 })
-server.listen(config.port, () => {
+const host = process.env.ORCA_RELAY_LOOPBACK_ONLY === '1' ? '127.0.0.1' : undefined
+server.listen({ port: config.port, host }, () => {
   console.log(`[orca-relay] listening on ${config.publicUrl} (port ${config.port})`)
 })
 

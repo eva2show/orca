@@ -1,6 +1,6 @@
 import { isBackgroundRefreshSuspended } from '../../../power/system-power-lifecycle'
 import { mainSessionFetch } from '../../../network/main-session-fetch'
-import { OrcaCloudRequestError } from '../../../orca-profiles/cloud-auth/profile-cloud-client'
+import { OrcaCloudRequestError } from '../../../orca-profiles/cloud-auth/profile-cloud-request-error'
 import {
   exchangeRelayAuthorization,
   RelayHttpError,
@@ -86,9 +86,10 @@ export async function renewRelayAuthorization(
   }
   try {
     const authorization = await exchangeRelayAuthorization({
-      endpoint: authOrigin
-        ? relayTokenEndpointAt(authOrigin)
-        : options.authConfig.relayTokenEndpoint,
+      endpoint:
+        authOrigin && !('readContext' in options.authConfig)
+          ? relayTokenEndpointAt(authOrigin)
+          : options.authConfig.relayTokenEndpoint,
       accessToken: refresh.accessToken,
       keypair: options.keypair,
       fetch: observedFetch

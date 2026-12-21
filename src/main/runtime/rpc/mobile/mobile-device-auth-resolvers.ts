@@ -1,3 +1,4 @@
+import { isRelayRuntimeDevice } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
 import { toAuthenticatedDevice } from '../server/pairing/device-principal'
 import type { E2EEAuthenticatedDevice } from '../server/mobile-e2ee-authenticated-device'
 import type { DeviceKeyResolution } from './e2ee/mobile-e2ee-auth-validation'
@@ -8,10 +9,14 @@ export function createMobileDeviceAuthResolvers(
   stores: SocketDeviceStores,
   metadata: MobileSocketTransportMetadata
 ): {
+  relayRuntime: boolean
   resolveAuthenticatedDevice: (token: string) => E2EEAuthenticatedDevice | null
   resolveAuthenticatedDeviceKey: (deviceId: string) => DeviceKeyResolution<E2EEAuthenticatedDevice>
 } {
   return {
+    relayRuntime:
+      metadata.transport === 'relay' &&
+      isRelayRuntimeDevice(stores.registry.getDevice(metadata.relayDeviceId)),
     resolveAuthenticatedDevice: (token) => {
       const device = stores.registry.validateToken(token)
       if (!device) {

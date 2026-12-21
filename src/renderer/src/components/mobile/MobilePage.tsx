@@ -47,7 +47,9 @@ export default function MobilePage(): React.JSX.Element {
   const [pairLoading, setPairLoading] = useState(false)
   const signedIn = useAppStoreFields(
     ['orcaProfileAuthStatus'],
-    (state) => state.orcaProfileAuthStatus?.state === 'connected'
+    (state) =>
+      state.orcaProfileAuthStatus?.state === 'connected' ||
+      !!state.orcaProfileAuthStatus?.privateRelayOrigin
   )
   const refreshAuthStatus = appStoreActions.fetchOrcaProfileAuthStatus
   const [connectionMode, setConnectionMode] = useMobilePairingConnectionMode()

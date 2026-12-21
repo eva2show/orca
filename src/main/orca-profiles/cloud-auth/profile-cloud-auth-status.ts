@@ -1,3 +1,4 @@
+import { loadPrivateRelay } from '../../runtime/mobile-cloud-relay/private-relay'
 import type { OrcaProfileAuthStatus } from '../../../shared/orca-profiles/orca-profiles'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
@@ -18,6 +19,22 @@ function withManagedGate(
 }
 
 export function getOrcaProfileAuthStatusFromProfile(
+  active: ActiveOrcaProfileState,
+  userDataPath: string
+): OrcaProfileAuthStatus {
+  const status = readCloudStatus(active, userDataPath)
+  if (getManagedPolicyState().status !== 'none') {
+    return status
+  }
+  try {
+    const relay = loadPrivateRelay(userDataPath)
+    return relay ? { ...status, privateRelayOrigin: relay.relayDirectorUrl } : status
+  } catch {
+    return status
+  }
+}
+
+function readCloudStatus(
   active: ActiveOrcaProfileState,
   userDataPath: string
 ): OrcaProfileAuthStatus {

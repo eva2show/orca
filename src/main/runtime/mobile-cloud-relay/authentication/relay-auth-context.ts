@@ -1,12 +1,20 @@
+import { isTeamFeatureBlocked } from '../../../orca-profiles/cloud-auth/active-team-capabilities'
+import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/orca-profiles/orca-cloud-team-policy'
+import type { PrivateRelay } from '../private-relay'
 import type { OrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import { ensureActiveOrcaProfile } from '../../../orca-profiles/profile-index-store'
 import { readFreshOrcaCloudSession } from '../../../orca-profiles/cloud-session/profile-cloud-session-refresh'
 import type { RelayAuthContext } from './relay-auth-identity'
 
 export async function readRelayAuthContext(
-  authConfig: OrcaCloudAuthConfig,
+  authConfig: OrcaCloudAuthConfig | PrivateRelay,
   userDataPath: string
 ): Promise<RelayAuthContext | null> {
+  if ('readContext' in authConfig) {
+    return isTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay)
+      ? null
+      : authConfig.readContext()
+  }
   const active = ensureActiveOrcaProfile(userDataPath)
   if (!active.profile.cloud) {
     return null

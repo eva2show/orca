@@ -1,3 +1,6 @@
+import { isPrivateRuntimeRoute, readPrivateRoute } from './private-runtime-route'
+import { preferPrivateDirect } from './private-runtime-channel'
+import { directRuntimeChannelOpener } from '../../../../shared/remote-runtime/control/remote-runtime-direct-authenticated-channel'
 import { randomBytes, randomUUID } from 'node:crypto'
 import {
   clearRemoteRuntimeOneLink,
@@ -49,6 +52,40 @@ export function relayControlChannelOpener(
   if (!isRuntimeRelayEndpoint(connection.endpoint)) {
     return null
   }
+  if (isPrivateRuntimeRoute(connection.endpoint)) {
+    return (capabilities) =>
+      guardRelayChannel(allowed, (events) => {
+        try {
+          const route = readPrivateRoute(connection)
+          const direct = directRuntimeChannelOpener(
+            { ...connection, endpoint: route.direct },
+            { clientCapabilities: capabilities }
+          )
+          const relay = relayRuntimeChannelOpener(connection, {
+            platform,
+            clientCapabilities: capabilities,
+            memory,
+            randomBytes,
+            newId: randomUUID,
+            store: {
+              entry: () => route.entry,
+              save: (entry) => {
+                route.entry = entry
+              }
+            }
+          })
+          return preferPrivateDirect(direct, relay)(events)
+        } catch {
+          return {
+            ok: false,
+            error: new RemoteRuntimeClientError(
+              'relay_credential_unavailable',
+              'Cannot open the protected desktop pairing.'
+            )
+          }
+        }
+      })
+  }
   const key = pairedRuntimeConnectionIdentity(connection)
   // A host signed in to by key is a share's: once the share is gone, nothing is left to dial.
   const store: RuntimeRelayCredentialStore =
@@ -68,33 +105,40 @@ export function relayControlChannelOpener(
       newId: randomUUID,
       memory
     })
-    return (events) => {
-      if (!allowed()) {
-        return { ok: false, error: relayOneLinkOffError() }
-      }
-      const live = { allowed, cut: () => {} }
-      const opened = relay({
-        ...events,
-        onClosed: (...closed) => {
-          liveRelayChannels.delete(live)
-          events.onClosed(...closed)
-        }
-      })
-      if (!opened.ok) {
-        return opened
-      }
-      const { channel } = opened
-      const close = (): void => {
-        liveRelayChannels.delete(live)
-        channel.close()
-      }
-      live.cut = () => {
-        close()
-        events.onClosed(relayOneLinkOffError(), 'socket_close')
-      }
-      liveRelayChannels.add(live)
-      return { ok: true, channel: { ...channel, close } }
+    return guardRelayChannel(allowed, relay)
+  }
+}
+
+function guardRelayChannel(
+  allowed: () => boolean,
+  open: AuthenticatedRuntimeChannelOpener
+): AuthenticatedRuntimeChannelOpener {
+  return (events) => {
+    if (!allowed()) {
+      return { ok: false, error: relayOneLinkOffError() }
     }
+    const live = { allowed, cut: () => {} }
+    const opened = open({
+      ...events,
+      onClosed: (...closed) => {
+        liveRelayChannels.delete(live)
+        events.onClosed(...closed)
+      }
+    })
+    if (!opened.ok) {
+      return opened
+    }
+    const { channel } = opened
+    const close = (): void => {
+      liveRelayChannels.delete(live)
+      channel.close()
+    }
+    live.cut = () => {
+      close()
+      events.onClosed(relayOneLinkOffError(), 'socket_close')
+    }
+    liveRelayChannels.add(live)
+    return { ok: true, channel: { ...channel, close } }
   }
 }
 

@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/secure-storage/secure-file'
 
 export type RelayDeviceBinding = {
+  privateDesktop?: true
   relayHostId: string
   relayDeviceId: string
   ownerIdentityKey: string

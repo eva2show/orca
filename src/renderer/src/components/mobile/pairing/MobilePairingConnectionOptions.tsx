@@ -57,7 +57,7 @@ export function MobilePairingConnectionOptions({
   const authStatus = useAppStoreKey('orcaProfileAuthStatus')
   const relayBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay)
   const relayStatus = useMobileRelayStatus()
-  const signedIn = authStatus?.state === 'connected'
+  const signedIn = authStatus?.state === 'connected' || !!authStatus?.privateRelayOrigin
   const reconnectRequired = authStatus?.state === 'reconnect-required'
   // Unconfigured builds have no Relay sign-in endpoint; mark unavailable instead of offering a dead CTA.
   const configured = authStatus?.configured !== false
@@ -97,10 +97,12 @@ export function MobilePairingConnectionOptions({
           'auto.components.settings.MobilePairingConnectionOptions.relayUnavailable',
           'Orca Relay isn’t available in this build. Use LAN.'
         )
-      : t(
-          'auto.components.settings.MobilePairingConnectionOptions.anywhereDescription',
-          'Phone can be on cellular or any Wi‑Fi. Sign-in required for Relay only.'
-        )
+      : authStatus?.privateRelayOrigin
+        ? authStatus.privateRelayOrigin
+        : t(
+            'auto.components.settings.MobilePairingConnectionOptions.anywhereDescription',
+            'Phone can be on cellular or any Wi‑Fi. Sign-in required for Relay only.'
+          )
 
   useOrcaProfileAuthStatusRefresh()
 
@@ -125,10 +127,14 @@ export function MobilePairingConnectionOptions({
             optionRefs.current.automatic = el
           }}
           onSelect={() => onChange('automatic')}
-          title={t(
-            'auto.components.settings.MobilePairingConnectionOptions.anywhereTitle',
-            'Orca Relay'
-          )}
+          title={
+            authStatus?.privateRelayOrigin
+              ? 'AIHub Relay'
+              : t(
+                  'auto.components.settings.MobilePairingConnectionOptions.anywhereTitle',
+                  'Orca Relay'
+                )
+          }
           description={relayDescription}
           trailing={
             relayUnavailable ? (

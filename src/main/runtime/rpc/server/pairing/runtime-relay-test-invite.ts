@@ -10,23 +10,24 @@ import {
   type PairingOfferUnavailable
 } from '../runtime-rpc-pairing-types'
 
-/**
- * Test-only, dev builds (runtime-relay-endpoint.ts): adds a Relay invite to a paired-desktop offer,
- * as a phone offer carries one, and binds the device to it. Off, the offer is returned as is.
- */
 export async function withTestRelayInvite<T extends { pairingUrl: string; deviceId: string }>(
   offer: T,
   host: {
+    network?: boolean
     provider: () => Promise<MobileRelayPairingProvider | null>
     bind: (deviceId: string, binding: RelayDeviceBinding) => Promise<boolean>
     retain: (deviceId: string, binding: RelayDeviceBinding) => void
   }
 ): Promise<T | PairingOfferUnavailable> {
-  if (!runtimeRelayPairingTestSwitchOn()) {
+  if (!host.network && !runtimeRelayPairingTestSwitchOn()) {
     return offer
   }
   const provider = await host.provider()
   const direct = parsePairingCode(offer.pairingUrl)
+  const privateDesktop = host.network && provider?.desktopPairing
+  if (!privateDesktop && !runtimeRelayPairingTestSwitchOn()) {
+    return offer
+  }
   if (!provider || !direct) {
     return pairingUnavailable('relay_mint_failed', 'Orca Relay is not available on this host.')
   }
@@ -37,9 +38,15 @@ export async function withTestRelayInvite<T extends { pairingUrl: string; device
     return pairingUnavailable('relay_mint_failed', 'Could not create a Relay invite.')
   }
   const { relay, binding } = minted
+  if (privateDesktop) {
+    binding.privateDesktop = true
+  }
   if (!(await host.bind(offer.deviceId, binding))) {
     host.retain(offer.deviceId, binding)
     return pairingUnavailable('relay_mint_failed', 'Could not store the Relay binding.')
+  }
+  if (privateDesktop) {
+    return { ...offer, pairingUrl: encodePairingOffer({ ...direct, desktopRelay: relay }) }
   }
   // Relay offers refuse the runtime scope until desktops pair over Relay; scopeless pairs one.
   const { scope: _scope, ...rest } = direct

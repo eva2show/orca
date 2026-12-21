@@ -255,9 +255,12 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
     }
   }
 
-  /** Test-only, dev builds (runtime-relay-endpoint.ts): a paired-desktop offer with a Relay invite. */
-  withTestRelayInvite<T extends { pairingUrl: string; deviceId: string }>(offer: T) {
+  withDesktopRelayInvite<T extends { pairingUrl: string; deviceId: string }>(
+    offer: T,
+    network = false
+  ) {
     return withTestRelayInvite(offer, {
+      network,
       provider: async () => {
         const install = this.mobileRelayPairingProviderInstaller
         if (!this.mobileRelayPairingProvider && install) {

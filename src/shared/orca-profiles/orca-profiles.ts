@@ -53,6 +53,7 @@ export type OrcaCloudSessionPersistence = 'none' | 'encrypted' | 'memory-only' |
 export type OrcaProfileAuthState = 'local' | 'unconfigured' | 'connected' | 'reconnect-required'
 
 export type OrcaProfileAuthStatus = {
+  privateRelayOrigin?: string
   activeProfileId: string
   configured: boolean
   /** Configured Orca Cloud sign-in origin (e.g. production or staging), when cloud auth is configured. */

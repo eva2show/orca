@@ -19,7 +19,8 @@ export function useMobilePairingConnectionMode(): [
   )
   const signedIn = useAppStoreKey(
     'orcaProfileAuthStatus',
-    (orcaProfileAuthStatus) => orcaProfileAuthStatus?.state === 'connected'
+    (orcaProfileAuthStatus) =>
+      orcaProfileAuthStatus?.state === 'connected' || !!orcaProfileAuthStatus?.privateRelayOrigin
   )
   const relayBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay)
   const [connectionMode, setConnectionMode] = useState<MobilePairingConnectionMode>(() =>

@@ -11,6 +11,7 @@ import { lazyZodSchema } from '../../schema/lazy-zod-schema'
  * socket opener can dial it, so a host reached this way is reached only over its Relay link.
  */
 const RELAY_ENDPOINT_PREFIX = 'orca-relay:'
+export const PRIVATE_RELAY_PREFIX = `${RELAY_ENDPOINT_PREFIX}private-v1:`
 const RUNTIME_RELAY_PAIRING_TEST_SWITCH = 'ORCA_TEST_RUNTIME_RELAY_PAIRING'
 
 /** Both sides: a host mints runtime offers with a Relay invite, a client pairs over it. */
@@ -24,14 +25,15 @@ export function hostReadsTokenCapabilities(transport: 'direct' | 'relay'): boole
   return transport === 'direct' || runtimeRelayPairingTestSwitchOn()
 }
 
-/** Under the test switch, a paired desktop with a Relay binding reaches its host over Relay. */
-export function isTestRelayRuntimeDevice(
+/** Allow runtime relay access only for enrolled desktops or the development switch. */
+export function isRelayRuntimeDevice(
   device: { scope: string; relayBinding?: unknown } | null | undefined
 ): boolean {
   return (
     device?.scope === 'runtime' &&
     device.relayBinding !== undefined &&
-    runtimeRelayPairingTestSwitchOn()
+    (runtimeRelayPairingTestSwitchOn() ||
+      (device.relayBinding as { privateDesktop?: boolean } | null)?.privateDesktop === true)
   )
 }
 
@@ -93,6 +95,9 @@ export function parseRuntimeRelayEndpoint(endpoint: string): RuntimeRelayReach |
 export function redactRuntimeRelayEndpoint(endpoint: string): string {
   if (!isRuntimeRelayEndpoint(endpoint)) {
     return endpoint
+  }
+  if (endpoint.startsWith(PRIVATE_RELAY_PREFIX)) {
+    return 'AIHub Relay'
   }
   const reach = parseRuntimeRelayEndpoint(endpoint)
   return `${RELAY_ENDPOINT_PREFIX}${reach?.relayHostId ?? 'invalid'}`

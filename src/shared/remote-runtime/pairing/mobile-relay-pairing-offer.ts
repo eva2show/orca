@@ -83,10 +83,24 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
       pairedDeviceId: z.string().min(1).max(128).optional(),
       scope: PairingScopeSchema.optional(),
       relay: relaySchema.optional(),
+      desktopRelay: relaySchema.optional(),
       // Why catch: a descriptor this build cannot read is dropped, never a reason to refuse pairing.
       hostDescriptor: RuntimeHostDescriptorSchema.optional().catch(undefined)
     })
     .superRefine((offer, ctx) => {
+      if (
+        offer.desktopRelay &&
+        (offer.scope !== 'runtime' ||
+          !offer.pairedDeviceId ||
+          offer.relay ||
+          !isCanonicalBase64Key(offer.publicKeyB64))
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['desktopRelay'],
+          message: 'Expected a paired runtime with a pinned host key'
+        })
+      }
       if (offer.relay && offer.scope === 'runtime') {
         // Relay v1 supports mobile only; runtime offers would promise unsupported routing/credentials.
         ctx.addIssue({

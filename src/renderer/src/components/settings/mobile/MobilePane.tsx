@@ -59,7 +59,9 @@ export function MobilePane(): React.JSX.Element {
   const [deviceCountAtQr, setDeviceCountAtQr] = useState<number | null>(null)
   const signedIn = useAppStoreFields(
     ['orcaProfileAuthStatus'],
-    (state) => state.orcaProfileAuthStatus?.state === 'connected'
+    (state) =>
+      state.orcaProfileAuthStatus?.state === 'connected' ||
+      !!state.orcaProfileAuthStatus?.privateRelayOrigin
   )
   const settingsSearchQuery = useAppStoreKey('settingsSearchQuery')
   const [connectionMode, setConnectionMode] = useMobilePairingConnectionMode()
@@ -174,7 +176,7 @@ export function MobilePane(): React.JSX.Element {
       if (
         !canMintMobilePairingOffer({
           connectionMode: preferredMode,
-          signedIn: useAppStore.getState().orcaProfileAuthStatus?.state === 'connected'
+          signedIn
         })
       ) {
         return
@@ -252,7 +254,8 @@ export function MobilePane(): React.JSX.Element {
       mountedRef,
       relayLocalPath,
       rotateNextQr,
-      selectedAddress
+      selectedAddress,
+      signedIn
     ]
   )
 

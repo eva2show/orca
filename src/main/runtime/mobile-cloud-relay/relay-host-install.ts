@@ -1,4 +1,6 @@
 // The cloud relay on any host: the desktop app, Electron `orca serve` and orcad.
+import { loadPrivateRelay } from './private-relay'
+import { isDeviceManaged } from '../../orca-profiles/managed-policy/managed-policy-state'
 import { getOrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import { onTeamFeatureBlockChanged } from '../../orca-profiles/cloud-auth/active-team-capabilities'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../shared/orca-profiles/orca-cloud-team-policy'
@@ -42,13 +44,15 @@ export function installRelayHost(options: RelayHostOptions): RelayHost {
     whenNetworkReady: options.whenNetworkReady,
     isFenced: options.isFenced,
     create: async () => {
-      const cloudAuth = getOrcaCloudAuthConfig()
-      if (!cloudAuth.configured) {
+      const privateRelay = isDeviceManaged() ? null : loadPrivateRelay(options.userDataPath)
+      const cloudAuth = privateRelay ? null : getOrcaCloudAuthConfig()
+      const authConfig = privateRelay ?? (cloudAuth?.configured ? cloudAuth.config : null)
+      if (!authConfig) {
         return null
       }
       const { DesktopRelayService } = await import('./desktop-relay-service')
       return new DesktopRelayService({
-        authConfig: cloudAuth.config,
+        authConfig,
         userDataPath: options.userDataPath,
         appVersion: options.appVersion,
         runtimeRpc: options.runtimeRpc,
