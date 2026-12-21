@@ -51,6 +51,7 @@ import { prepareStandaloneDevMenuBar } from './dev-menu-bar.mjs'
 import * as menuBar from '../../native-build/macos/build-menu-bar-macos.mjs'
 import {
   DEV_BUNDLE_ID,
+  getDevBundleIcon,
   getDevBundlePlistPatches,
   getDevHelperPlistPatches
 } from '../electron-bundle-cache/dev-electron-bundle-identity.mjs'
@@ -121,7 +122,7 @@ function formatDevInstanceLabel(branch, worktreeName) {
 }
 
 function createDockTitle(branch, label) {
-  return `Orca: ${branch || label || 'dev'}`
+  return `neo: ${branch || label || 'dev'}`
 }
 
 function seedDevInstanceIdentityEnv() {
@@ -164,7 +165,7 @@ function sanitizeMacAppBundleName(value) {
       .join('')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 120) || 'Orca'
+      .slice(0, 120) || 'neo'
   )
 }
 
@@ -206,7 +207,7 @@ function prepareMacDevElectronApp() {
     electronVersion = JSON.parse(readFileSync(electronPackagePath, 'utf8')).version ?? null
   } catch {}
 
-  const title = process.env.ORCA_DEV_DOCK_TITLE || 'Orca: dev'
+  const title = process.env.ORCA_DEV_DOCK_TITLE || 'neo: dev'
   const identityKey = process.env.ORCA_DEV_INSTANCE_KEY || repoRoot
   // v11 stabilizes Info.plist/cdhash; ignored stale marker fields permit schema narrowing without another bump.
   const bundleLayoutVersion = 'stable-cdhash-dock-name-from-bundle-dir-v11'
@@ -225,6 +226,7 @@ function prepareMacDevElectronApp() {
   const bundleId = DEV_BUNDLE_ID
   process.env.ORCA_DEV_MACOS_BUNDLE_ID = bundleId
   // Include patch values in reuse marker; layout version alone can reuse stale app identity.
+  const icon = getDevBundleIcon(repoRoot)
   const expectedMarker = JSON.stringify(
     {
       title,
@@ -232,6 +234,7 @@ function prepareMacDevElectronApp() {
       bundleId,
       sourceAppPath,
       electronVersion,
+      iconHash: icon.hash,
       bundleLayoutVersion,
       plistPatches: [...getDevBundlePlistPatches(), ...getDevHelperPlistPatches()]
     },
@@ -302,6 +305,7 @@ function prepareMacDevElectronApp() {
   // Clone ~280MB bundle first; only plist/helper/signature bytes vary per branch/version.
   copyPrivateTree(sourceAppPath, appPath)
   restoreElectronFrameworkSymlinks(appPath)
+  icon.install(appPath)
 
   const plistPath = path.join(appPath, 'Contents', 'Info.plist')
   const helperPlistPath = path.join(

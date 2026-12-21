@@ -5,5 +5,5 @@ export function labeledAppMenuRole(
   key: string,
   fallback: string
 ): Electron.MenuItemConstructorOptions {
-  return { role, label: translateMain(key, fallback) }
+  return { role, label: translateMain(key, fallback).replaceAll('Orca', 'neo') }
 }

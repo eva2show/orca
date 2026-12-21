@@ -18,7 +18,7 @@ import { useOnboardingFlow } from './use-onboarding-flow'
 import { OnboardingSkipConfirmationDialog } from './OnboardingSkipConfirmationDialog'
 import { OnboardingFooter } from './OnboardingFooter'
 import { shouldRequestOnboardingSkipConfirmation } from './onboarding-dismiss-target'
-import logo from '../../../../../resources/logo.svg'
+import logo from '../../../../../resources/icon.png'
 import { useTranslate } from '@/i18n/use-translate'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
@@ -164,13 +164,8 @@ export default function OnboardingFlow({
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 text-base font-semibold tracking-tight">
-                <img
-                  src={logo}
-                  alt=""
-                  aria-hidden="true"
-                  className="h-7 w-auto shrink-0 invert dark:invert-0"
-                />
-                <span>{t('auto.components.onboarding.OnboardingFlow.a249f81538', 'Orca')}</span>
+                <img src={logo} alt="" aria-hidden="true" className="h-7 w-auto shrink-0" />
+                <span>neo</span>
               </div>
               <OnboardingLanguageSwitcher
                 offer={languageOffer}
@@ -200,7 +195,10 @@ export default function OnboardingFlow({
             >
               {stepIndex === 0 && !showTreatment && (
                 <div className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('auto.components.onboarding.OnboardingFlow.1b5e182e9f', 'Welcome to Orca')}
+                  {t(
+                    'auto.components.onboarding.OnboardingFlow.1b5e182e9f',
+                    'Welcome to Orca'
+                  ).replace('Orca', 'neo')}
                 </div>
               )}
               <h1

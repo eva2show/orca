@@ -86,7 +86,7 @@ export async function initializeBackendOwnedMainProcessReady(
   if (process.platform === 'win32') {
     app.setAppUserModelId(app.isPackaged ? identity.appUserModelId : process.execPath)
   }
-  app.setName(identity.appName)
+  app.setName('neo')
   if (process.platform === 'darwin') {
     app.dock?.setBadge('')
   }
