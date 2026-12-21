@@ -1,3 +1,4 @@
+import { desktopBrand } from '../../../../shared/app-lifecycle/identity/app-identity'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, LogIn, MoreHorizontal } from 'lucide-react'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
@@ -188,8 +189,13 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
         {showSidebar && !hasCustomTitleBar && showTitlebarAppName && !isSecondaryWindow && (
           <ContextMenu onOpenChange={setAppNameMenuOpen}>
             <ContextMenuTrigger asChild>
-              <div className="titlebar-app-name" aria-label="neo">
-                <span className="titlebar-app-name-main">neo</span>
+              <div
+                className="titlebar-app-name"
+                aria-label={desktopBrand(t('auto.App.5096cbbc86', 'Orca'))}
+              >
+                <span className="titlebar-app-name-main">
+                  {desktopBrand(t('auto.App.5096cbbc86', 'Orca'))}
+                </span>
               </div>
             </ContextMenuTrigger>
             {hasOpenedAppNameMenu ? (

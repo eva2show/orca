@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
 import path from 'node:path'
-import type { AppIdentity } from '../../../shared/app-lifecycle/identity/app-identity'
+import {
+  DESKTOP_DISPLAY_NAME,
+  type AppIdentity
+} from '../../../shared/app-lifecycle/identity/app-identity'
 
 const BASE_APP_NAME = 'Orca'
 const BASE_APP_USER_MODEL_ID = 'com.stablyai.orca'
@@ -56,7 +59,7 @@ export function getDevInstanceIdentity(
 ): DevInstanceIdentity {
   if (!isDev) {
     return {
-      name: 'neo',
+      name: DESKTOP_DISPLAY_NAME,
       appName: BASE_APP_NAME,
       isDev: false,
       devLabel: null,
@@ -74,7 +77,9 @@ export function getDevInstanceIdentity(
     cleanEnvValue(env.ORCA_DEV_WORKTREE_NAME) ??
     cleanEnvValue(path.basename(repoRoot ?? process.cwd()))
   const devLabel = cleanEnvValue(env.ORCA_DEV_INSTANCE_LABEL) ?? formatLabel(branch, worktreeName)
-  const dockTitle = cleanEnvValue(env.ORCA_DEV_DOCK_TITLE) ?? `neo: ${branch ?? devLabel ?? 'dev'}`
+  const dockTitle =
+    cleanEnvValue(env.ORCA_DEV_DOCK_TITLE) ??
+    `${DESKTOP_DISPLAY_NAME}: ${branch ?? devLabel ?? 'dev'}`
 
   return {
     name: dockTitle,

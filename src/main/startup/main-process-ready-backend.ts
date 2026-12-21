@@ -1,3 +1,4 @@
+import { DESKTOP_DISPLAY_NAME } from '../../shared/app-lifecycle/identity/app-identity'
 import { app, session, type BrowserWindow } from 'electron'
 import { AGENT_STATUS_BACKEND_READY } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { PR_REFRESH_BACKEND_READY } from '../../shared/github/pull-requests/refresh/pull-request-refresh-types'
@@ -86,7 +87,7 @@ export async function initializeBackendOwnedMainProcessReady(
   if (process.platform === 'win32') {
     app.setAppUserModelId(app.isPackaged ? identity.appUserModelId : process.execPath)
   }
-  app.setName('neo')
+  app.setName(DESKTOP_DISPLAY_NAME)
   if (process.platform === 'darwin') {
     app.dock?.setBadge('')
   }

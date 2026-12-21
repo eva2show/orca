@@ -1,3 +1,4 @@
+import { desktopBrand } from '../../../../shared/app-lifecycle/identity/app-identity'
 import { OnboardingLanguageSwitcher } from './OnboardingLanguageSwitcher'
 import { useOnboardingLanguageOffer } from './use-onboarding-language-offer'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -165,7 +166,9 @@ export default function OnboardingFlow({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 text-base font-semibold tracking-tight">
                 <img src={logo} alt="" aria-hidden="true" className="h-7 w-auto shrink-0" />
-                <span>neo</span>
+                <span>
+                  {desktopBrand(t('auto.components.onboarding.OnboardingFlow.a249f81538', 'Orca'))}
+                </span>
               </div>
               <OnboardingLanguageSwitcher
                 offer={languageOffer}
@@ -195,10 +198,9 @@ export default function OnboardingFlow({
             >
               {stepIndex === 0 && !showTreatment && (
                 <div className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                  {t(
-                    'auto.components.onboarding.OnboardingFlow.1b5e182e9f',
-                    'Welcome to Orca'
-                  ).replace('Orca', 'neo')}
+                  {desktopBrand(
+                    t('auto.components.onboarding.OnboardingFlow.1b5e182e9f', 'Welcome to Orca')
+                  )}
                 </div>
               )}
               <h1
