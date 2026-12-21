@@ -9,6 +9,9 @@ import { wslHostsWindowArguments } from '../wsl/host-lifecycle/wsl-host-gate'
 export function sharedPreloadWindowArguments(): string[] {
   return [
     ...wslHostsWindowArguments(),
+    ...(process.env.ORCA_ANTIGRAVITY_ACP_SERVER && process.env.ORCA_DEV_INSTANCE_LABEL === 'neo'
+      ? ['--orca-gemini-acp']
+      : []),
     ...(ORCA_DESKTOP_CORE_OWNER_IS_BACKEND && !state.isServeMode ? [BACKEND_OWNER_ARGUMENT] : [])
   ]
 }

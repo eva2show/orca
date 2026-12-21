@@ -1,3 +1,4 @@
+import { standaloneEnabled } from '../../../../antigravity/standalone-acp'
 import { isAbsolute } from 'node:path'
 import type {
   AntigravityAccountState,
@@ -53,6 +54,9 @@ async function hostChatRoute(
 ) {
   const settings = runtime.requireStore().getSettings()
   const orcaHome = !savedChatAuthIsPersonal(settings.antigravityChatAuth)
+  if (standaloneEnabled && !orcaHome) {
+    return { agy: false as const, orcaHome: true }
+  }
   // Enterprise runs on Orca's home but with agy's login, so its sign-in is read too.
   if (orcaHome && !savedChatAuthUsesAgyLogin(settings.antigravityChatAuth)) {
     return { agy: false as const, orcaHome }

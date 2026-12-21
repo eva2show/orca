@@ -1,6 +1,5 @@
-// Every Antigravity chat runs `agy acp`: on agy's own home and login for a Google account, or on a
-// home Orca owns (`--gemini-dir`) for any other method, and for chats Orca's retired server started.
-
+import { standaloneEnabled, standaloneHome, isStandaloneHome } from './standalone-acp'
+import { standaloneLaunch } from './standalone-launch'
 import { join } from 'node:path'
 import type { AcpLaunchSpec } from '../acp/launch/acp-launch-contract'
 import {
@@ -290,22 +289,31 @@ function agyOrcaHomeSpec(home: AgentSessionAccountHome): AcpLaunchSpec | null {
   }
 }
 
+const standaloneSpec = standaloneLaunch(ANTIGRAVITY_SESSION_HISTORY)
+
 export const ANTIGRAVITY_LAUNCH_SPEC = {
   ...ANTIGRAVITY_AGY_LAUNCH_SPEC,
   textTaskHome: (chatHome, folder) =>
     antigravityChatNamingHome(ANTIGRAVITY_AGY_ORCA_HOME_LAUNCH_SPEC, chatHome, folder),
   hostBackend: {
     spec: ANTIGRAVITY_AGY_LAUNCH_SPEC,
-    pins: (home) => isAntigravityHostAccountHome(home) || antigravityOrcaHomeFolder(home) !== null,
+    pins: (home) =>
+      isStandaloneHome(home) ||
+      isAntigravityHostAccountHome(home) ||
+      antigravityOrcaHomeFolder(home) !== null,
     ownLogin: isAntigravityHostAccountHome,
     followsSelectionBeforeFirstTurn: true,
-    specFor: agyOrcaHomeSpec,
-    otherSpecs: [ANTIGRAVITY_AGY_ORCA_HOME_LAUNCH_SPEC],
-    // The saved method alone picks the home, so nothing here waits on agy.
+    specFor: (home) => (isStandaloneHome(home) ? standaloneSpec : agyOrcaHomeSpec(home)),
+    otherSpecs: [
+      ANTIGRAVITY_AGY_ORCA_HOME_LAUNCH_SPEC,
+      ...(standaloneEnabled ? [standaloneSpec] : [])
+    ],
     select: async (input) =>
-      antigravityChatRunsOnAgyHome(input.settings.antigravityChatAuth)
-        ? antigravityHostAccountHome(input.homePath)
-        : antigravityAgyOrcaAccountHome(input.stateDirectory),
+      standaloneEnabled && savedChatAuthIsPersonal(input.settings.antigravityChatAuth)
+        ? standaloneHome(input.stateDirectory)
+        : antigravityChatRunsOnAgyHome(input.settings.antigravityChatAuth)
+          ? antigravityHostAccountHome(input.homePath)
+          : antigravityAgyOrcaAccountHome(input.stateDirectory),
     // A key coming or going decides whether key chats and their listings run.
     selectionRevision: antigravityAgyOrcaHomeRevision,
     onSelectionChanged: onAntigravityAgyOrcaHomeChanged

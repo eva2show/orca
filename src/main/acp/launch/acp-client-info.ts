@@ -10,3 +10,7 @@ export function acpClientInfo(
 ): Implementation {
   return spec.clientInfo ?? fallback
 }
+
+export function acpListingConnectionOptions(spec: Pick<AcpLaunchSpec, 'clientInfo' | 'signIn'>) {
+  return { clientInfo: acpClientInfo(spec), ...(spec.signIn ? { signIn: spec.signIn } : {}) }
+}

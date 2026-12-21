@@ -1,3 +1,5 @@
+import { GeminiAcpQuotaPanel } from '@/components/status-bar/GeminiAcpQuota'
+import { antigravityAccountDescription } from './antigravity-account-description'
 import { hostRpcErrorText } from '@/lib/host-copy/host-copy-text'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useContext, useEffect, useRef, useState } from 'react'
@@ -76,7 +78,8 @@ export function AntigravityAccountsSection({
   ownerPlatform?: string | null
 }): React.JSX.Element {
   const t = useTranslate()
-  const name = t('accounts.antigravity.title', 'Antigravity')
+  const acp = owner.kind === 'local' && target.runtime === 'host' && window.api?.app?.geminiAcp
+  const name = acp ? 'Gemini ACP · Antigravity CLI' : t('accounts.antigravity.title', 'Antigravity')
   const { query, match } = useAccountFilter(name)
   const [actionError, setActionError] = useState<AntigravityAccountError | null>(null)
   const [selectingId, setSelectingId] = useState<string | null>(null)
@@ -256,21 +259,7 @@ export function AntigravityAccountsSection({
   // A sign-in signs in the host's agy, not a WSL distro's; a hidden window reads once shown again.
   useOnLaterChange(chats && shown ? endedFlow : null, reread)
   useOnLaterChange(accountSwitchingEnabled ? 'on' : 'off', reread)
-  const description = windowsHost
-    ? t(
-        'accounts.antigravity.descriptionWindows',
-        'Chats and agy share Google accounts. Switching changes the host’s default agy login. Chats can also use a Gemini API key or gcloud.'
-      )
-    : chats
-      ? t(
-          'accounts.antigravity.description',
-          'Chats and agy share Google accounts. Chats can also use a Gemini API key or gcloud.'
-        )
-      : t(
-          'accounts.antigravity.terminalDescription',
-          "Uses agy's own saved accounts. Switching applies to new agy sessions."
-        )
-
+  const description = antigravityAccountDescription(t, !!acp, windowsHost, chats)
   const view = agyAccountView(state, limits, accountUsage, inactiveReads)
   const login = state?.currentAccount
   const unsaved = login && !login.unread && !state?.activeAccountId
@@ -365,6 +354,7 @@ export function AntigravityAccountsSection({
         )
       }
     >
+      {acp && showSetup ? <GeminiAcpQuotaPanel /> : null}
       {chatsHere && showSetup ? (
         <AntigravityChatAuthMethodRow
           owner={owner}

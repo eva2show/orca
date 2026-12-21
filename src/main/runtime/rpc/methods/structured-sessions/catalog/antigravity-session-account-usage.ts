@@ -1,3 +1,7 @@
+import { geminiAcpQuota } from '../../../../../antigravity/standalone-quota'
+import { getProfileUserDataPath } from '../../../../../orca-profiles/profile-storage-paths'
+import { resolve } from 'node:path'
+import { isStandaloneHome } from '../../../../../antigravity/standalone-acp'
 import { homedir } from 'node:os'
 import {
   AntigravityChatAuthConfigError,
@@ -71,10 +75,51 @@ async function canReadAccounts(signal: AbortSignal): Promise<boolean> {
 
 export const readAntigravityAccountUsage: SessionAccountUsageReader = async ({
   runtime,
+  record,
   signal
 }) => {
   if (signal.aborted) {
     return { status: 'failed' }
+  }
+  if (record.accountHome && isStandaloneHome(record.accountHome)) {
+    const profile = getProfileUserDataPath()
+    if (
+      process.env.ORCA_DEV_INSTANCE_LABEL !== 'neo' ||
+      !('path' in record.accountHome) ||
+      resolve(record.accountHome.path) !== resolve(profile, 'antigravity-standalone-acp')
+    ) {
+      return unavailable({ kind: 'unknown' })
+    }
+    const data = await geminiAcpQuota(profile)
+    const usage = (period: string, windowMinutes: number) => {
+      const rows = data.windows.filter((w) => w.period === period)
+      if (rows.length !== 1) {
+        return null
+      }
+      const row = rows[0]!
+      return {
+        usedPercent: (1 - row.remaining) * 100,
+        windowMinutes,
+        resetsAt: row.resetAt,
+        resetDescription: null
+      }
+    }
+    const session = usage('5h', 300),
+      weekly = usage('weekly', 10080)
+    if (!session && !weekly) {
+      return unavailable({ kind: 'unknown' })
+    }
+    return {
+      status: 'ok',
+      account: { kind: 'shared' },
+      rateLimits: {
+        provider: 'antigravity',
+        status: 'ok',
+        updatedAt: data.checkedAt,
+        session,
+        weekly
+      }
+    }
   }
   let method
   try {

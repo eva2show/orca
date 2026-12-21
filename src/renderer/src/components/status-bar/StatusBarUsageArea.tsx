@@ -190,6 +190,7 @@ export function StatusBarUsageArea({
                 onCloseAutoFocus={usageMenuFocusHandoff.onCloseAutoFocus}
               >
                 <UsageRosterPanel
+                  showGeminiAcp={!remoteOwner && !!window.api?.app?.geminiAcp}
                   // Why: a WSL distro's accounts are managed on this device, so its rows stay actionable.
                   actionsAvailable={
                     remoteOwner === null ||

@@ -1,3 +1,4 @@
+import { geminiAcpQuotaNote } from '../../settings/accounts/providers/antigravity-account-description'
 import React, { useCallback, useState } from 'react'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
@@ -152,6 +153,8 @@ function AntigravitySwitcherForOwner({
   const fetchInactiveAntigravityAccountUsage = appStoreActions.fetchInactiveAntigravityAccountUsage
 
   const targetRuntime = runtimeTarget.runtime
+  const acp =
+    owner.target.kind === 'local' && targetRuntime === 'host' && window.api?.app?.geminiAcp
   const darwinUsageMenu = isLocalDarwinDesktopHost(owner, runtimeTarget)
   const streamAccounts = antigravity.usageMetadata?.unverifiableOwner
     ? []
@@ -352,8 +355,11 @@ function AntigravitySwitcherForOwner({
       variant="account"
       accountLabel={accountLabel}
       panelFooter={
-        changed || resetCreditsFooter ? (
+        acp || changed || resetCreditsFooter ? (
           <div className="space-y-2">
+            {acp ? (
+              <p className="text-[11px] text-muted-foreground">{geminiAcpQuotaNote(t)}</p>
+            ) : null}
             {resetCreditsFooter}
             {changed ? (
               <p className="text-[11px] text-muted-foreground">

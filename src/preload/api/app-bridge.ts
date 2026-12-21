@@ -23,6 +23,8 @@ import {
 import type { PreloadApi } from '../api-types'
 
 export const appApi = {
+  getGeminiAcpQuota: () => ipcRenderer.invoke('app:geminiAcpQuota'),
+  geminiAcp: process.argv.includes('--orca-gemini-acp'),
   getSystemLanguageDetection: (browserPreferences?: readonly string[]) =>
     ipcRenderer.invoke('app:getSystemLanguageDetection', browserPreferences),
   isProfileStateSaveDelayed: (): Promise<boolean> =>

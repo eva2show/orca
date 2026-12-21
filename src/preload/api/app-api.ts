@@ -1,3 +1,4 @@
+import type { GeminiAcpQuota } from '../../shared/agent-usage/gemini-acp-quota'
 import type { UiLanguageDetection } from '../../shared/i18n/ui-locale'
 import type { WindowMaterial } from '../../shared/app-lifecycle/windows/window-material'
 import type { AppIdentity } from '../../shared/app-lifecycle/identity/app-identity'
@@ -18,6 +19,8 @@ import type { KeyboardLayoutChangeEvent } from '../../shared/keybindings/keyboar
 import type { BunAotRuntimeStatus } from '../../shared/runtime/bun-aot-runtime-contract'
 
 export type AppApi = {
+  readonly geminiAcp?: boolean
+  getGeminiAcpQuota?: () => Promise<GeminiAcpQuota | null>
   getSystemLanguageDetection?: (
     browserPreferences?: readonly string[]
   ) => Promise<UiLanguageDetection | null>

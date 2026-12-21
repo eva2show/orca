@@ -9,6 +9,7 @@ import type { AgentCatalogEntry } from './agent-catalog'
 
 /** Keep first-party entries separate from the community tail to stay within module budgets; buildAgentCatalogEntries preserves their order. */
 export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
+  const acp = typeof window !== 'undefined' && window.api?.app?.geminiAcp
   return [
     {
       id: 'claude',
@@ -140,15 +141,15 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
     },
     {
       id: 'gemini',
-      label: translate('auto.lib.agent.catalog.12e6baa4f7', 'Gemini'),
+      label: acp ? 'Gemini CLI' : translate('auto.lib.agent.catalog.12e6baa4f7', 'Gemini'),
       cmd: 'gemini',
       homepageUrl: 'https://github.com/google-gemini/gemini-cli'
     },
     {
       id: 'antigravity',
-      label: translate('auto.lib.agent.catalog.691dd11789', 'Antigravity'),
+      label: acp ? 'Gemini ACP' : translate('auto.lib.agent.catalog.691dd11789', 'Antigravity'),
       cmd: 'agy',
-      searchAliases: ['agy'],
+      searchAliases: acp ? ['agy', 'Antigravity'] : ['agy'],
       homepageUrl: 'https://antigravity.google/docs/getting-started?tab=cli'
     }
   ]

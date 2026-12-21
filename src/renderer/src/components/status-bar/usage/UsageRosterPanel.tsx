@@ -1,5 +1,6 @@
 import React from 'react'
 import { ChevronRight } from 'lucide-react'
+import { useGeminiAcpQuota, geminiAcpReading, GeminiAcpMenu } from '../GeminiAcpQuota'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/class-names'
 import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCountdownClock'
@@ -36,6 +37,7 @@ type ProviderId = ProviderRateLimits['provider']
 
 export function UsageRow({
   p,
+  providerName,
   display,
   state,
   showSignInAction,
@@ -47,6 +49,7 @@ export function UsageRow({
   action
 }: {
   p: ProviderRateLimits
+  providerName?: string
   display: UsagePercentageDisplay
   noteId?: string
   state: UsageRosterRowState
@@ -61,7 +64,7 @@ export function UsageRow({
   const intlLocale = useIntlLocale()
   const sections = usedSections(p, t)
   const hasUsage = sections.length > 0 || Boolean(p.prepaidBalance)
-  const name = getUsageRowProviderName(p)
+  const name = providerName ?? getUsageRowProviderName(p)
   const plan = formatPlanLabel(p.planType, p.provider)
   const isCompact = mode === 'compact'
   // Why: Detailed lists every window below, so a top-right summary would repeat one of them.
@@ -213,6 +216,7 @@ export function UsageRow({
 /** Render one usage row per provider; hosts can wrap rows with account controls or detail menus. */
 export function UsageRosterPanel({
   providers,
+  showGeminiAcp = false,
   display,
   statusBarUsageMode,
   isRefreshing,
@@ -228,6 +232,7 @@ export function UsageRosterPanel({
   machine,
   renderRow
 }: {
+  showGeminiAcp?: boolean
   providers: ProviderRateLimits[]
   display: UsagePercentageDisplay
   machine?: UsageMachineView
@@ -251,9 +256,12 @@ export function UsageRosterPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const panelId = React.useId()
+  const acp = useGeminiAcpQuota(showGeminiAcp)
+  const reading = showGeminiAcp ? geminiAcpReading(acp.quota) : null
+  const rows = reading ? [...providers, reading] : providers
   // Why: one boundary-scheduled clock keeps every open row current without per-provider timers.
   const now = useResetCountdownClock(
-    providers.flatMap((provider) => {
+    rows.flatMap((provider) => {
       const resets = getUsageWindowSections(provider).flatMap((section) =>
         section.window ? [section.window.resetsAt] : []
       )
@@ -264,7 +272,7 @@ export function UsageRosterPanel({
     })
   )
   // Why primary-only: a spent Fable/MCP window must not push a healthy provider to the top.
-  const sorted = sortUsageRosterProviders(providers)
+  const sorted = sortUsageRosterProviders(rows)
 
   const refreshContext = React.useMemo(
     () =>
@@ -298,8 +306,13 @@ export function UsageRosterPanel({
         <div className="flex shrink-0 items-center gap-0.5">
           <UsageHeaderRefreshButton
             disabled={!actionsAvailable}
-            isRefreshing={isRefreshing}
-            onRefresh={onRefresh}
+            isRefreshing={isRefreshing || (showGeminiAcp && acp.busy)}
+            onRefresh={() => {
+              onRefresh()
+              if (showGeminiAcp) {
+                void acp.load()
+              }
+            }}
           />
           <UsageOptionsMenu />
         </div>
@@ -308,17 +321,20 @@ export function UsageRosterPanel({
       {sorted.map((p) => {
         const hasAnyWindow = hasUsageData(p)
         const state = getUsageRosterRowState(p, hasAnyWindow, t, statusBarUsageMode)
+        const isAcp = p === reading
         const showSignInAction =
-          actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
+          !isAcp && actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
         const noteId = state.note ? `${panelId}-note-${p.provider}` : undefined
-        const providerRefreshing = isProviderRefreshing?.(p.provider) ?? false
+        const providerRefreshing = isAcp ? acp.busy : (isProviderRefreshing?.(p.provider) ?? false)
         const showRowRefresh =
           actionsAvailable &&
           !showSignInAction &&
           Boolean(onRefreshProvider) &&
           needsUsageRefresh(p, now)
+        const refresh = isAcp ? acp.load : () => onRefreshProvider?.(p.provider)
         const buildRow = (action?: React.ReactNode): React.ReactNode => (
           <UsageRow
+            providerName={isAcp ? 'Gemini ACP' : undefined}
             noteId={noteId}
             p={p}
             display={display}
@@ -326,12 +342,19 @@ export function UsageRosterPanel({
             showSignInAction={showSignInAction}
             now={now}
             mode={statusBarUsageMode}
-            onRefresh={showRowRefresh ? () => onRefreshProvider?.(p.provider) : undefined}
+            onRefresh={(isAcp ? !hasAnyWindow : showRowRefresh) ? refresh : undefined}
             isRefreshing={providerRefreshing}
             action={action}
           />
         )
         const rowNode = buildRow()
+        if (isAcp) {
+          return (
+            <GeminiAcpMenu key="gemini-acp" acp={acp}>
+              {rowNode}
+            </GeminiAcpMenu>
+          )
+        }
         if (showSignInAction) {
           return (
             <DropdownMenuItem
