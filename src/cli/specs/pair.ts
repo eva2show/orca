@@ -7,16 +7,18 @@ export const PAIR_COMMAND_SPECS: CommandSpec[] = [
     summary:
       'Pair a phone or another Orca with the Orca already running here, without restarting it',
     usage:
-      'orca pair [--mobile [--relay]] [--address <host>] [--grant-desktop-control] [--rotate] [--json]',
+      'orca pair [--mobile] [--work-node] [--relay] [--address <host>] [--grant-desktop-control] [--rotate] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'mobile',
       'relay',
       'address',
       'grant-desktop-control',
+      'work-node',
       'rotate'
     ],
     notes: [
+      '--work-node creates a fresh two-minute offer for a local node agent. Desktop --relay requires private desktop pairing.',
       'Asks the Orca running for this profile (desktop app, `orca serve`, or its service) for a pairing offer. Nothing restarts and existing clients stay connected.',
       'Without --mobile it prints an access link for another Orca (Settings → Remote Orca Servers → Add Server). --mobile prints a QR code and link for Orca Mobile.',
       '--address is the host or IP the client should dial, such as a Tailscale address. Without it Orca picks this machine’s default LAN address.',

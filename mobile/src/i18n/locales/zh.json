@@ -2891,6 +2891,8 @@
       "computersHeading": "电脑"
     },
     "screen": {
+      "workNodes": "我的工作节点",
+      "workHint": "登录后选择工作电脑，也可以使用配对码。",
       "pairingCheckFailed": "无法检查配对状态",
       "tryAgain": "请重试",
       "removeComputerFailed": "无法移除主机",

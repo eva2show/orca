@@ -11,14 +11,21 @@ export const PairingCreateOfferParamsSchema = lazyZodSchema(() =>
       scope: z.enum(['mobile', 'runtime']),
       address: z.string().min(1).max(512).optional(),
       relay: z.boolean().optional(),
+      workNode: z.boolean().optional(),
       grantDesktopControl: z.boolean().optional(),
       rotate: z.boolean().optional(),
       /** The terminal `orca pair` ran in; one a paired client opened tags the offer with that client. */
       callerTerminalHandle: z.string().min(1).max(256).optional()
     })
     .strict()
-    .refine((params) => params.scope === 'mobile' || params.relay !== true, {
-      message: 'relay applies only to mobile pairing'
+    .refine(
+      (params) => params.scope === 'mobile' || params.workNode === true || params.relay !== true,
+      {
+        message: 'relay requires mobile or work-node pairing'
+      }
+    )
+    .refine((params) => !params.workNode || (!params.grantDesktopControl && !params.address), {
+      message: 'work node offers cannot override addresses or grant desktop control'
     })
     .refine((params) => params.scope === 'runtime' || params.grantDesktopControl !== true, {
       message: 'desktop control can be granted only to a runtime client'

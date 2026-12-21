@@ -951,6 +951,8 @@
       "computersHeading": "Computers"
     },
     "screen": {
+      "workNodes": "My work computers",
+      "workHint": "Sign in and select a work computer, or use a pairing code.",
       "pairingCheckFailed": "Could not check pairing",
       "tryAgain": "Please try again.",
       "removeComputerFailed": "Couldn’t remove computer",

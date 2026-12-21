@@ -1,4 +1,5 @@
-import { Plus } from 'lucide-react-native'
+import { useWorkNodeDirectory } from './work-node-directory'
+import { Server, Plus } from 'lucide-react-native'
 import { Fragment, memo, useCallback } from 'react'
 import { View } from 'react-native'
 import { ListRow } from '../components/list/ListGroup'
@@ -35,6 +36,7 @@ type MobileHomeHostListProps = {
 /** Home's Computers section: one row per paired computer, then "Pair a computer". */
 export function MobileHomeHostList(props: MobileHomeHostListProps) {
   const t = useMobileTranslation()
+  const directory = useWorkNodeDirectory()
   const colors = useMobileColors()
   const homeListStyles = useThemedStyles(homeListStylesSheet)
   return (
@@ -62,6 +64,17 @@ export function MobileHomeHostList(props: MobileHomeHostListProps) {
             <View style={homeListStyles.separator} />
           </Fragment>
         ))}
+        {directory ? (
+          <>
+            <ListRow
+              title={directory.label}
+              accent
+              leading={<Server size={18} color={colors.accentBlue} />}
+              onPress={directory.onPress}
+            />
+            <View style={homeListStyles.separator} />
+          </>
+        ) : null}
         <ListRow
           title={t('home.computers.pairComputer', 'Pair a computer')}
           accent

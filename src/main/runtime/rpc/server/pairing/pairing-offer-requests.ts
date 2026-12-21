@@ -1,4 +1,5 @@
 /** Pairing offers requested by this host's owner: the desktop's Settings and `orca pair` mint the same offers. */
+import { parsePairingCode } from '../../../../../shared/remote-runtime/pairing/pairing'
 import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import type { MobileRelayMintFailure } from '../../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
 import type { PairingAdminRpcContext } from '../../core'
@@ -18,6 +19,7 @@ import {
   type DefaultRouteInterfaceLookup
 } from './network/pairing-network-interfaces'
 import type { RuntimeDeviceGrant } from '../../callers/rpc-method-permission'
+import type { RuntimeRpcMobilePairing } from '../runtime-rpc-mobile-pairing'
 import type { RuntimeRpcPairing } from '../runtime-rpc-pairing'
 import {
   pairingUnavailable,
@@ -33,6 +35,7 @@ export type PairingOfferServer = Pick<
   'getNetworkExposureBindHost' | 'ensureNetworkExposure' | 'createPairingOffer'
 > & {
   createMobilePairingOffer(args: MobilePairingOfferArgs): Promise<MobilePairingOffer>
+  withDesktopRelayInvite?: RuntimeRpcMobilePairing['withDesktopRelayInvite']
   getBoundWebSocketHost(): string | null
 }
 
@@ -189,6 +192,7 @@ export async function createOwnerPairingOffer(
   lookup?: DefaultRouteInterfaceLookup,
   createdByDeviceId?: string
 ): Promise<PairingCreateOfferResult> {
+  const fresh = params.workNode ? { rotate: true, offerTtlMs: 120_000 } : {}
   if (params.scope === 'mobile') {
     const offer = await requestMobilePairingOffer(
       server,
@@ -197,6 +201,7 @@ export async function createOwnerPairingOffer(
         // Relay stays an explicit opt-in here, as on the desktop.
         connectionMode: params.relay ? 'automatic' : 'local-only',
         rotate: params.rotate,
+        ...fresh,
         createdByDeviceId
       },
       lookup
@@ -218,21 +223,33 @@ export async function createOwnerPairingOffer(
       deviceId: offer.deviceId,
       webClientUrl: offer.webClientUrl,
       connectionMode: offer.connectionMode,
-      qr: await renderServePairingQr(offer.pairingUrl)
+      qr: params.workNode ? null : await renderServePairingQr(offer.pairingUrl)
     }
   }
-  const offer = await requestRuntimePairingOffer(
+  const direct = await requestRuntimePairingOffer(
     server,
     {
       address: params.address,
       rotate: params.rotate,
+      ...fresh,
       grants: params.grantDesktopControl ? ['desktop-control'] : [],
       createdByDeviceId
     },
     lookup
   )
+  const offer =
+    direct.available && params.workNode && params.relay && server.withDesktopRelayInvite
+      ? await server.withDesktopRelayInvite(direct, true)
+      : direct
   if (!offer.available) {
     return { available: false, reason: offer.reason, guidance: offer.guidance }
+  }
+  if (params.workNode && params.relay && !parsePairingCode(offer.pairingUrl)?.desktopRelay) {
+    return {
+      available: false,
+      reason: 'relay_mint_failed',
+      guidance: 'Enable private desktop pairing before requesting a relayed work node.'
+    }
   }
   return {
     available: true,

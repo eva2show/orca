@@ -37,7 +37,7 @@ export function loadPrivateRelay(userDataPath: string, home = homedir()): Privat
     typeof director !== 'string' ||
     !isCanonicalHttpsOrigin(director) ||
     typeof nodeId !== 'string' ||
-    !/^n_[a-f0-9]{16}$/.test(nodeId)
+    !/^[nw]_[a-f0-9]{16}$/.test(nodeId)
   ) {
     throw new Error('private_relay_invalid_config')
   }
@@ -46,7 +46,8 @@ export function loadPrivateRelay(userDataPath: string, home = homedir()): Privat
     relayDirectorUrl: director,
     relayTokenEndpoint: `${hub}/api/node/relay-token`,
     readContext: async () => {
-      const node = readConfig(join(home, '.aihub', 'node.json'))
+      const fileName = nodeId.startsWith('w_') ? 'work-node.json' : 'node.json'
+      const node = readConfig(join(home, '.aihub', fileName))
       if (
         node.hub !== hub ||
         node.nodeId !== nodeId ||

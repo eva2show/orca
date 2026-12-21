@@ -1,4 +1,5 @@
-import { Clipboard, Laptop, ScanQrCode } from 'lucide-react-native'
+import { useWorkNodeDirectory } from './work-node-directory'
+import { Server, Clipboard, Laptop, ScanQrCode } from 'lucide-react-native'
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { SheetPrimaryButton } from '../components/sheets/SheetPrimaryButton'
@@ -19,6 +20,8 @@ export function MobileHomeEmptyState(props: {
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  const directory = useWorkNodeDirectory()
+  const ScanButton = directory ? SheetSecondaryButton : SheetPrimaryButton
   const [pasting, setPasting] = useState(false)
   const wide = props.isWideLayout && {
     maxWidth: props.contentMaxWidth,
@@ -34,14 +37,24 @@ export function MobileHomeEmptyState(props: {
           centred
           icon={Laptop}
           title={t('home.emptyState.connectComputer', 'Connect your computer')}
-          message={t(
-            'home.emptyState.openSettingsMobile',
-            'Open Orca on your computer, then Settings → Mobile.'
-          )}
+          message={
+            directory
+              ? t(
+                  'home.screen.workHint',
+                  'Sign in and select a work computer, or use a pairing code.'
+                )
+              : t(
+                  'home.emptyState.openSettingsMobile',
+                  'Open Orca on your computer, then Settings → Mobile.'
+                )
+          }
         />
       </ScrollView>
       <View style={[styles.foot, wide]}>
-        <SheetPrimaryButton
+        {directory ? (
+          <SheetPrimaryButton icon={Server} label={directory.label} onPress={directory.onPress} />
+        ) : null}
+        <ScanButton
           icon={ScanQrCode}
           label={t('app.pairScan.scanCode', 'Scan code')}
           onPress={props.onScanCode}
