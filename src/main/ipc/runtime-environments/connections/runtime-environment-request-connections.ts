@@ -288,6 +288,7 @@ function getSharedControlConnection(
           const request = (method: string, params: unknown, timeoutMs: number) =>
             connection.request(method, params, timeoutMs)
           declarePairedDesktopAccount(request)
+          relayLink.followPrivateRuntimeAddresses(pairedConnection, request)
           noteRemoteRuntimeConnectionReady(environmentId)
           await declareWslHostClient(environmentId, request)
         },

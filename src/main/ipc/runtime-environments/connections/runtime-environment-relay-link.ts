@@ -1,5 +1,6 @@
 import { isPrivateRuntimeRoute, readPrivateRoute } from './private-runtime-route'
 import { preferPrivateDirect } from './private-runtime-channel'
+import { rotatingPrivateDirect } from './private-runtime-directs'
 import { directRuntimeChannelOpener } from '../../../../shared/remote-runtime/control/remote-runtime-direct-authenticated-channel'
 import { randomBytes, randomUUID } from 'node:crypto'
 import {
@@ -24,6 +25,8 @@ import { RemoteRuntimeClientError } from '../../../../shared/remote-runtime/remo
 import type { SharedHostLinkEntry } from '../../../../shared/remote-runtime/relay/client/shared-host-relay-link'
 import { NODE_RELAY_CLIENT_PLATFORM } from '../../../../shared/remote-runtime/relay/client/node/node-relay-client-platform'
 import { pairedRuntimeConnectionIdentity } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
+
+export { followPrivateRuntimeAddresses } from './private-runtime-directs'
 
 // Test-only Relay pairings keep their resume credential for this app run; a restart pairs again.
 const entries = new Map<string, SharedHostLinkEntry>()
@@ -53,13 +56,20 @@ export function relayControlChannelOpener(
     return null
   }
   if (isPrivateRuntimeRoute(connection.endpoint)) {
+    const cursor = { misses: 0 }
     return (capabilities) =>
       guardRelayChannel(allowed, (events) => {
         try {
           const route = readPrivateRoute(connection)
-          const direct = directRuntimeChannelOpener(
-            { ...connection, endpoint: route.direct },
-            { clientCapabilities: capabilities }
+          const direct = rotatingPrivateDirect(
+            connection,
+            route.direct,
+            (endpoint) =>
+              directRuntimeChannelOpener(
+                { ...connection, endpoint },
+                { clientCapabilities: capabilities }
+              ),
+            cursor
           )
           const relay = relayRuntimeChannelOpener(connection, {
             platform,

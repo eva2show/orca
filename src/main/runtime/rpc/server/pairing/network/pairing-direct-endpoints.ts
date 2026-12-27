@@ -1,3 +1,6 @@
+import { hostname } from 'node:os'
+import { isRelayRuntimeDevice } from '../../../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
+import type { DeviceEntry } from '../device-entry'
 import { resolveAdvertisedPairingEndpoint } from './pairing-endpoint'
 import {
   getPairingNetworkInterfaces,
@@ -68,4 +71,25 @@ async function listDirectEndpoints(
     }
   }
   return endpoints
+}
+
+/** Which reader a paired device gets: a phone's, a private desktop's, or none. */
+export function createDeviceDirectEndpoints(
+  readBoundEndpoint: () => string | null
+): (device: DeviceEntry) => (() => Promise<string[]>) | undefined {
+  const read = createPairingDirectEndpointsReader(readBoundEndpoint)
+  const readForDesktop = async (): Promise<string[]> => withLocalHostName(await read())
+  return (device) =>
+    device.scope === 'mobile' ? read : isRelayRuntimeDevice(device) ? readForDesktop : undefined
+}
+
+/** Adds this computer's mDNS name, which still finds it after its address moves with Relay down. */
+export function withLocalHostName(endpoints: string[], name = hostname()): string[] {
+  const label = name.split('.')[0] ?? ''
+  if (!endpoints[0] || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)) {
+    return endpoints
+  }
+  const local = new URL(endpoints[0])
+  local.hostname = `${label}.local`
+  return [...endpoints, local.href.replace(/\/$/, '')]
 }

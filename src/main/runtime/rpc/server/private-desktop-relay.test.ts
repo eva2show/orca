@@ -5,6 +5,10 @@ import { startHostOverRelay } from '../testing/relay-runtime-host.test-fixtures'
 import { verifyDesktopRelay } from '../../../ipc/runtime-environments/pairing/private-desktop-pairing'
 import { controlLinkOptions } from '../../../ipc/runtime-environments/connections/runtime-environment-relay-link'
 import { readPrivateRoute } from '../../../ipc/runtime-environments/connections/private-runtime-route'
+import {
+  _resetPrivateRuntimeDirectsForTests,
+  followPrivateRuntimeAddresses
+} from '../../../ipc/runtime-environments/connections/private-runtime-directs'
 import { parsePairingCode } from '../../../../shared/remote-runtime/pairing/pairing'
 import { pairedRuntimeConnectionFromOffer } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { RemoteRuntimeSharedControlConnection } from '../../../../shared/remote-runtime/control/remote-runtime-shared-control-connection'
@@ -18,6 +22,7 @@ const cleanup: (() => void | Promise<void>)[] = []
 afterEach(async () => {
   vi.unstubAllEnvs()
   _resetSecretStoreForTests()
+  _resetPrivateRuntimeDirectsForTests()
   for (const fn of cleanup.splice(0).toReversed()) {
     await fn()
   }
@@ -121,3 +126,46 @@ it('keeps a private desktop resume bound to the paired credential across new lin
   await vi.waitFor(() => expect(remote.isReady()).toBe(false))
   expect(host.revokesQueued).toHaveLength(1)
 }, 30000)
+
+it("returns to a direct link at the host's new address after its paired address is gone", async () => {
+  const key = randomBytes(32)
+  setSecretStore({
+    isEncryptionAvailable: () => true,
+    describeProtectionGap: () => null,
+    encryptString: (text) => sealOrcadSecret(key, text),
+    decryptString: (bytes) => openOrcadSecret(key, bytes)
+  })
+  const host = await startHostOverRelay(cleanup, { privateDesktop: true })
+  const minted = await host.server.withDesktopRelayInvite(host.offer, true)
+  if (!minted.available) {
+    throw new Error(minted.reason)
+  }
+  const offer = parsePairingCode(minted.pairingUrl)!
+  const old = await lanSwitch(offer.endpoint)
+  const verified = await verifyDesktopRelay({ ...offer, endpoint: old.endpoint }, host.platform)
+  const saved = await verified.finish(
+    verified.response.ok ? verified.response.result.capabilities : undefined
+  )
+  const connection = pairedRuntimeConnectionFromOffer(parsePairingCode(saved)!)
+  old.setOnline(false)
+  const before = host.cell.credentials.length
+  const link: RemoteRuntimeSharedControlConnection = new RemoteRuntimeSharedControlConnection(
+    connection,
+    {
+      ...controlLinkOptions('desk', connection, host.platform),
+      onReady: () =>
+        followPrivateRuntimeAddresses(connection, async (method, params, timeoutMs) => {
+          const reply = await link.request(method, params, timeoutMs)
+          // This host listens on loopback, which it never lists; name its live address instead.
+          return reply.ok ? { ...reply, result: { v: 1, endpoints: [offer.endpoint] } } : reply
+        })
+    }
+  )
+  cleanup.push(() => link.close())
+  expect((await link.request('status.get', undefined, 5000)).ok).toBe(true)
+  expect(host.cell.credentials.length).toBe(before + 1)
+  await vi.waitFor(() => expect(link.isReady()).toBe(false), { timeout: 40000, interval: 20 })
+  expect((await link.request('status.get', undefined, 5000)).ok).toBe(true)
+  // No second Relay dial: the link reopened directly, while the paired address stayed dead.
+  expect(host.cell.credentials.length).toBe(before + 1)
+}, 60000)

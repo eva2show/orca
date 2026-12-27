@@ -33,7 +33,7 @@ export function privateRuntimeSecrets() {
   return secrets
 }
 
-function identity(connection: PairedRuntimeConnection): string {
+export function privateRouteIdentity(connection: PairedRuntimeConnection): string {
   if (!connection.pairedDeviceId || connection.credential.kind !== 'token') {
     throw new Error('Missing desktop pairing identity.')
   }
@@ -57,7 +57,7 @@ export function sealPrivateRoute(
   }
   const record = {
     kind: 'private-runtime-v1',
-    identity: identity(connection),
+    identity: privateRouteIdentity(connection),
     direct: connection.endpoint,
     resume: entry.resume
   }
@@ -74,7 +74,7 @@ export function readPrivateRoute(connection: PairedRuntimeConnection): {
   const record = JSON.parse(privateRuntimeSecrets().decryptString(cipher))
   if (
     record.kind !== 'private-runtime-v1' ||
-    record.identity !== identity(connection) ||
+    record.identity !== privateRouteIdentity(connection) ||
     !record.resume ||
     !/^wss?:\/\//.test(record.direct)
   ) {

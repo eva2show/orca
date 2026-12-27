@@ -32,7 +32,7 @@ import { delegatedDevicesContext } from './pairing/delegated-devices-context'
 import { classifyRuntimeLongPoll } from './runtime-rpc-long-poll'
 import { RuntimeRpcBotShareDevices } from './runtime-rpc-bot-share-devices'
 import { exchangeSocketPairingTicket } from './runtime-rpc-pairing-ticket-exchange'
-import { createPairingDirectEndpointsReader } from './pairing/network/pairing-direct-endpoints'
+import { createDeviceDirectEndpoints } from './pairing/network/pairing-direct-endpoints'
 import { socketPairingRpcContext } from './runtime-rpc-socket-pairing-context'
 import { limitRuntimeRpcReplySize } from './runtime-rpc-reply-size-limit'
 import {
@@ -61,7 +61,7 @@ type PairedDeviceContext = Pick<
 
 export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
   protected readonly stagedReplies = new RuntimeRpcStagedReplies(() => this.runtime.getRuntimeId())
-  private readonly readPairingDirectEndpoints = createPairingDirectEndpointsReader(
+  private readonly directEndpointsFor = createDeviceDirectEndpoints(
     () => this.transports.find((transport) => transport.kind === 'websocket')?.endpoint ?? null
   )
 
@@ -104,10 +104,7 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
               ...this.desktopAccountSelf(device, authenticatedSocket.connectionId)
             }
           : undefined,
-      pairingDirectEndpoints:
-        authenticatedSocket && device.scope === 'mobile'
-          ? this.readPairingDirectEndpoints
-          : undefined,
+      pairingDirectEndpoints: authenticatedSocket && this.directEndpointsFor(device),
       mobileRelayHosts: this.mobileRelayHostCatalog ?? undefined,
       // Only an authenticated desktop socket can say which installation it is.
       peerDesktops:

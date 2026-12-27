@@ -46,9 +46,10 @@ const RUNTIME_PAIRED_STANDARD: ReadonlySet<RpcMethodPermission> = new Set([
   'device-self'
 ])
 
-// A Relay client's calls for its own Relay credential (installed and renewed through this host).
+// A Relay client's calls for its own Relay credential and the addresses it may reach this host at.
 const RELAY_CREDENTIAL_SELF_METHODS: ReadonlySet<string> = new Set([
   'pairing.getEndpoints',
+  'pairing.getDirectEndpoints',
   'pairing.provisionRelay'
 ])
 
