@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
@@ -10,7 +10,7 @@ import {
 } from '../../../../shared/remote-runtime/pairing/pairing-direct-endpoints-contract'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
-import { writeSecureJsonFile } from '../../../../shared/secure-storage/secure-file'
+import { writeDurableSecureJsonFile } from '../../../../shared/secure-storage/secure-file-async-write'
 import {
   isPrivateRuntimeRoute,
   privateRouteIdentity,
@@ -26,42 +26,47 @@ const SavedSchema = lazyZodSchema(() =>
   z.record(z.string(), z.array(z.string().regex(/^wss?:\/\//)).max(MAX_ADDRESSES))
 )
 
+const SealedSchema = lazyZodSchema(() => z.object({ sealed: z.string() }))
+
 /** The addresses a privately paired host said are its own; the next dial goes to the first. */
 const known = new Map<string, string[]>()
-let loaded = false
+let loading: Promise<void> | null = null
+let saving: Promise<void> = Promise.resolve()
 
 function savedPath(): string {
   return join(getAppEnvironment().getPath('userData'), FILE)
 }
 
-function load(): void {
-  if (loaded) {
-    return
-  }
-  loaded = true
-  try {
-    const path = savedPath()
-    if (!existsSync(path)) {
-      return
-    }
-    const { sealed } = JSON.parse(readFileSync(path, 'utf8')) as { sealed: string }
-    const text = privateRuntimeSecrets().decryptString(Buffer.from(sealed, 'base64'))
-    for (const [id, addresses] of Object.entries(SavedSchema.parse(JSON.parse(text)))) {
+function load(): Promise<void> {
+  loading ??= readSaved().catch(() => {
+    // Unreadable addresses only cost speed: the paired address and Relay still work.
+  })
+  return loading
+}
+
+async function readSaved(): Promise<void> {
+  const { sealed } = SealedSchema.parse(JSON.parse(await readFile(savedPath(), 'utf8')))
+  const text = privateRuntimeSecrets().decryptString(Buffer.from(sealed, 'base64'))
+  for (const [id, addresses] of Object.entries(SavedSchema.parse(JSON.parse(text)))) {
+    // A host may have answered while the file was being read; its answer is newer.
+    if (!known.has(id)) {
       known.set(id, addresses)
     }
-  } catch {
-    // Unreadable addresses only cost speed: the paired address and Relay still work.
   }
 }
 
 function save(): void {
-  try {
-    const text = JSON.stringify(Object.fromEntries([...known].slice(-MAX_HOSTS)))
-    const sealed = privateRuntimeSecrets().encryptString(text).toString('base64')
-    writeSecureJsonFile(savedPath(), { sealed })
-  } catch {
+  saving = saving.then(writeSaved).catch(() => {
     // Kept for this run; the next connection learns them again.
-  }
+  })
+}
+
+async function writeSaved(): Promise<void> {
+  await load()
+  const text = JSON.stringify(Object.fromEntries([...known].slice(-MAX_HOSTS)))
+  const sealed = privateRuntimeSecrets().encryptString(text).toString('base64')
+  // Windows has no off-thread secure write, so it learns the addresses again after a restart.
+  await writeDurableSecureJsonFile(savedPath(), { sealed })
 }
 
 function learn(id: string, listed: readonly string[]): void {
@@ -92,7 +97,7 @@ export function followPrivateRuntimeAddresses(
   if (!isPrivateRuntimeRoute(connection.endpoint)) {
     return
   }
-  load()
+  void load()
   void request(PAIRING_GET_DIRECT_ENDPOINTS_METHOD, {}, REQUEST_TIMEOUT_MS)
     .then((reply) => {
       const listed = reply.ok
@@ -118,8 +123,8 @@ export function rotatingPrivateDirect(
   cursor: { misses: number }
 ): AuthenticatedRuntimeChannelOpener {
   const id = privateRouteIdentity(connection)
+  void load()
   return (events) => {
-    load()
     const addresses = [...new Set([...(known.get(id) ?? []), paired])]
     const endpoint = addresses[cursor.misses % addresses.length] ?? paired
     let settled = false
@@ -171,5 +176,5 @@ function promote(id: string, addresses: readonly string[], endpoint: string): vo
 
 export function _resetPrivateRuntimeDirectsForTests(): void {
   known.clear()
-  loaded = false
+  loading = null
 }

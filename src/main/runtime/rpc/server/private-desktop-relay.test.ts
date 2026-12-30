@@ -70,6 +70,7 @@ async function lanSwitch(endpoint: string) {
   return { endpoint: target.href, setOnline }
 }
 
+// Several real encrypted links open and close in turn.
 it('keeps a private desktop resume bound to the paired credential across new links and revocation', async () => {
   const key = randomBytes(32)
   setSecretStore({
@@ -127,6 +128,7 @@ it('keeps a private desktop resume bound to the paired credential across new lin
   expect(host.revokesQueued).toHaveLength(1)
 }, 30000)
 
+// Leaving Relay takes a full multi-second LAN probe cycle.
 it("returns to a direct link at the host's new address after its paired address is gone", async () => {
   const key = randomBytes(32)
   setSecretStore({
@@ -164,6 +166,7 @@ it("returns to a direct link at the host's new address after its paired address 
   cleanup.push(() => link.close())
   expect((await link.request('status.get', undefined, 5000)).ok).toBe(true)
   expect(host.cell.credentials.length).toBe(before + 1)
+  // The link probes the LAN on its own multi-second schedule before it leaves Relay.
   await vi.waitFor(() => expect(link.isReady()).toBe(false), { timeout: 40000, interval: 20 })
   expect((await link.request('status.get', undefined, 5000)).ok).toBe(true)
   // No second Relay dial: the link reopened directly, while the paired address stayed dead.
