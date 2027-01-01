@@ -37,7 +37,7 @@ jobs:
         run: pnpm test src/main/updater --maxWorkers=3
       - name: Build
         run: pnpm run build:release
-      # Unsigned: this fork has no Developer ID, so macOS asks once before the first launch.
+      # Ad-hoc signed: this fork has no Developer ID, so macOS asks once before the first launch.
       - name: Package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -47,7 +47,7 @@ jobs:
           export ORCA_LOCAL_BUILD_VERSION="$(node -p "require('./package.json').version")-neo.$GITHUB_RUN_NUMBER"
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs darwin-x64
           node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
-          ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 pnpm exec electron-builder --config config/electron-builder.config.cjs --mac dmg --x64 --publish never
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 pnpm exec electron-builder --config config/electron-builder.config.cjs --mac dmg --x64 --publish never --config.mac.identity=-
       - name: Check the installed app starts
         run: |
           set -euo pipefail
