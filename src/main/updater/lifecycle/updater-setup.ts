@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { updatesSupported } from '../releases/updates-supported'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
@@ -196,7 +197,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       })
     }
 
-    if (!app.isPackaged) {
+    if (!updatesSupported()) {
       return
     }
 

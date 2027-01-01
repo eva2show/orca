@@ -1,0 +1,83 @@
+name: neo Intel Mac client
+
+on:
+  push:
+    branches: [eva2show/intel-client]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neo-intel-client
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'eva2show/orca'
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --cpu=current,x64
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Test updater
+        run: pnpm test src/main/updater --maxWorkers=3
+      - name: Build
+        run: pnpm run build:release
+      # Unsigned: this fork has no Developer ID, so macOS asks once before the first launch.
+      - name: Package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          ORCA_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          export ORCA_LOCAL_BUILD_VERSION="$(node -p "require('./package.json').version")-neo.$GITHUB_RUN_NUMBER"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs darwin-x64
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 pnpm exec electron-builder --config config/electron-builder.config.cjs --mac dmg --x64 --publish never
+      - name: Check the installed app starts
+        run: |
+          set -euo pipefail
+          mnt="$RUNNER_TEMP/dmg"
+          hdiutil attach dist/*.dmg -nobrowse -readonly -mountpoint "$mnt"
+          ditto "$mnt/neo.app" "$RUNNER_TEMP/neo.app"
+          hdiutil detach "$mnt"
+          app="$RUNNER_TEMP/neo.app"
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/neo" | grep -qx x86_64
+          /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist" | grep -- '-neo\.'
+          "$app/Contents/MacOS/neo" --remote-debugging-port=9333 >"$RUNNER_TEMP/neo.log" 2>&1 &
+          pid=$!
+          ok=
+          for _ in $(seq 60); do
+            kill -0 "$pid" || break
+            if curl -fs http://127.0.0.1:9333/json/list | grep -q '"type": "page"'; then ok=1; break; fi
+            sleep 2
+          done
+          sleep 20
+          kill -0 "$pid"
+          tail -40 "$RUNNER_TEMP/neo.log"
+          test -n "$ok"
+          kill "$pid"
+      - run: cd dist && shasum -a 256 *.dmg | tee SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: neo-macos-intel
+          path: |
+            dist/*.dmg
+            dist/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error
